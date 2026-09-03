@@ -2,8 +2,8 @@ import {PricingServiceBase} from "./IPricingService";
 import {HermesClient, PriceUpdate} from "@pythnetwork/hermes-client";
 import {HealthCheckResult, HealthStatus, PriceFeed, PricingServicesConfig} from "../../types/common";
 import {CacheService} from "../cache/cacheService";
-import axios from "axios";
 const ENV:string = process.env.ENVIRONMENT || 'dev';
+const HERMES_API_KEY_ENV_VAR = 'HERMES_API_KEY';
 import {injectable} from "inversify";
 import ISwapRateService from "../swap/ISwapRateService";
 import {logger} from "../../utils/logger";
@@ -30,13 +30,22 @@ export default class PythPricingService extends PricingServiceBase {
             if (!this.pricingServicesConfig.endpoint) {
                 throw new ConfigurationError('Cannot initialize: missing endpoint');
             }
-            this.priceServiceConnection = new HermesClient(this.pricingServicesConfig.endpoint, {});
+            const apiKey = process.env[HERMES_API_KEY_ENV_VAR];
+            if (!apiKey) {
+                // Hermes has rejected unauthenticated price reads since the Pyth Core
+                // upgrade on 2026-08-26. Requests will fail with 401 until the key is set.
+                logger.warn(`${HERMES_API_KEY_ENV_VAR} is not set: Hermes price reads will be unauthenticated and will fail`);
+            }
+            this.priceServiceConnection = new HermesClient(this.pricingServicesConfig.endpoint, {
+                headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {}
+            });
             this.solUsdFeedID = this.pricingServicesConfig.priceFeedIds[PriceFeed.SOL_USD];
             this.twozUsdFeedID = this.pricingServicesConfig.priceFeedIds[PriceFeed.TWOZ_USD];
             logger.info('PythPricingService initialized successfully', {
                 endpoint: this.pricingServicesConfig.endpoint,
                 solFeedId: this.solUsdFeedID,
-                twozFeedId: this.twozUsdFeedID
+                twozFeedId: this.twozUsdFeedID,
+                apiKeyConfigured: Boolean(apiKey)
             });
         } catch (error) {
             logger.error('Failed to initialize PythPricingService', { error });
@@ -194,14 +203,13 @@ export default class PythPricingService extends PricingServiceBase {
         }
 
         try {
-            const response = await axios.get(new URL('live', this.pricingServicesConfig.endpoint).toString(), {timeout: 10000});
-            isPricingConnected = response.status < 400;
-            logger.info('Pricing service health check completed', {
-                status: response.status,
-                connected: isPricingConnected
-            });
+            // Read the configured feeds rather than /live: /live is ungated, so it reports
+            // healthy even when the price endpoints reject us for a missing or expired key.
+            await this.priceServiceConnection.getLatestPriceUpdates([this.solUsdFeedID, this.twozUsdFeedID]);
+            isPricingConnected = true;
+            logger.info('Pricing service health check completed', { connected: isPricingConnected });
         } catch (error) {
-            logger.error("Error connecting to pricing service: ", error);
+            logger.error("Error reading price from pricing service: ", error);
         }
 
         const isConnected = isCacheConnected && isPricingConnected;

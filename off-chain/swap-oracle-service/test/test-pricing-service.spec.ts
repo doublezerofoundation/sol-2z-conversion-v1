@@ -1,5 +1,5 @@
 import container from "../src/factory/serviceContainer";
-import {ConfigField, TYPES} from "../src/types/common";
+import {ConfigField, HealthStatus, TYPES} from "../src/types/common";
 import {MockRedisCacheService} from "./mock/MockRedisCacheService";
 import {ConfigUtil} from "../src/utils/configUtil";
 import PythPricingService from "../src/service/pricing/pythPricingService";
@@ -9,6 +9,11 @@ import {assert} from "chai";
 
 describe('Pricing Service testcases', () => {
 
+    before(() => {
+        if (!process.env.HERMES_API_KEY) {
+            assert.fail('HERMES_API_KEY must be set: these testcases read live Hermes price feeds, which reject unauthenticated requests');
+        }
+    })
 
     let pricingService: PythPricingService;
     beforeEach(async () => {
@@ -56,4 +61,58 @@ describe('Pricing Service testcases', () => {
     })
 
 
+})
+
+
+describe('Pricing Service Hermes authentication', () => {
+
+    let serviceConfig: any;
+    let swapRateService: ISwapRateService;
+    const savedApiKey = process.env.HERMES_API_KEY;
+
+    const buildService = () => {
+        const pricingService = new PythPricingService(serviceConfig[0]);
+        pricingService.setCacheService(new MockRedisCacheService());
+        pricingService.setSwapRateService(swapRateService);
+        pricingService.init();
+        return pricingService;
+    }
+
+    beforeEach(() => {
+        serviceConfig = container.get<ConfigUtil>(TYPES.ConfigUtil).get<any>(ConfigField.PRICING_SERVICES);
+        swapRateService = container.get<ISwapRateService>(TYPES.SwapRateService);
+    })
+
+    afterEach(() => {
+        if (savedApiKey === undefined) {
+            delete process.env.HERMES_API_KEY;
+        } else {
+            process.env.HERMES_API_KEY = savedApiKey;
+        }
+    })
+
+    it("Should send the API key as a bearer token", () => {
+        process.env.HERMES_API_KEY = 'test-api-key';
+        const hermesClient = (buildService() as any).priceServiceConnection;
+        assert.deepEqual(hermesClient.headers, { Authorization: 'Bearer test-api-key' });
+    })
+
+    it("Should send no authorization header when the API key is unset", () => {
+        delete process.env.HERMES_API_KEY;
+        const hermesClient = (buildService() as any).priceServiceConnection;
+        assert.deepEqual(hermesClient.headers, {});
+    })
+
+    it("Should report unhealthy when the price read is rejected", async () => {
+        process.env.HERMES_API_KEY = 'test-api-key';
+        const pricingService = buildService();
+        (pricingService as any).priceServiceConnection.getLatestPriceUpdates = async () => {
+            throw new Error('Unexpected status code: 401 unauthorized');
+        };
+
+        const healthResult = await pricingService.getHealth();
+
+        assert.equal(healthResult.status, HealthStatus.UN_HEALTHY);
+        assert.isFalse(healthResult.hermes_connected);
+    })
 })
