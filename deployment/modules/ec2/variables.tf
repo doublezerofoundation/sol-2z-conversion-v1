@@ -69,32 +69,10 @@ variable "asg_desired_capacity" {
 }
 
 
-variable "enable_swap_oracle_service" {
-  description = "Enable the Swap Oracle Service EC2 module"
-  type        = bool
-  default     = false
-}
-
 variable "enable_indexer_service" {
   description = "Enable the Indexer Service EC2 module"
   type        = bool
   default     = false
-}
-
-variable "redis_endpoint" {
-  description = "Redis primary endpoint"
-  type = string
-}
-
-variable "redis_port" {
-  description = "Redis port"
-  type = string
-}
-
-variable "swap_oracle_service_image_tag" {
-  description = "Docker image tag to pull from ECR"
-  type        = string
-  default     = "latest"
 }
 
 variable "indexer_service_image_tag" {

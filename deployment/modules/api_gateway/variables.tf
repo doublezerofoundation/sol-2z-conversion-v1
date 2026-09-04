@@ -104,12 +104,6 @@ variable "certificate_arn" {
   default     = ""
 }
 
-variable "enable_pricing_service" {
-  description = "Enable pricing service API resources"
-  type        = bool
-  default     = false
-}
-
 variable "enable_metrics_api" {
   description = "Enable metrics API resources (/metrics/buys, /metrics/dequeues)"
   type        = bool

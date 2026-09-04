@@ -20,12 +20,6 @@ variable "vpc_cidr" {
   default     = "10.0.0.0/16"
 }
 
-variable "oracle_pricing_key" {
-  description = "Admin keypair for SSM parameter - Base58 Key"
-  type        = string
-  sensitive   = true
-}
-
 variable "ecr_repository_name" {
   description = "Name of the ECR repository"
   type        = string
@@ -69,14 +63,6 @@ variable "ecr_tags" {
   type        = map(string)
   default = {
     Name = "double-zero-repository"
-  }
-}
-
-variable "redis_tags" {
-  description = "Tags to apply to ECR repository"
-  type        = map(string)
-  default = {
-    Name = "double-zero-redis"
   }
 }
 

@@ -8,7 +8,6 @@ ECR_REPOSITORY=""
 
 # Service configurations
 declare -A SERVICE_CONFIGS
-SERVICE_CONFIGS["swap-oracle-service"]="double-zero-oracle-pricing-service"
 SERVICE_CONFIGS["indexer-service"]="double-zero-indexer-service"
 
 help() {

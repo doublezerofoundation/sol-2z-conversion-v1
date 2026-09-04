@@ -10,7 +10,6 @@ This system consists of following components.
    * Mock Double Zero Transfer Program - On-chain program written in anchor to mock the transfer functionality.
      It provides CPIs which is used by converter program to simulate actual transfer.
 2. Off-chain components
-   * Swap-oracle-service
    * Indexer-service
    * Matrix Api
 3. CLI Tools
@@ -123,11 +122,8 @@ This Script give
 - Public Key
 - Base58 Secret Key
 
-Update the `oracle_pubkey` with `Public key` in config.json  
-This keypair is used for signing price data in the swap-oracle service.
-
-> [!NOTE]
-> `Base58 secret Key` used by swap-oracle service we have to update it in parameter store when environment setup done.
+Update the `oracle_pubkey` with `Public key` in config.json.
+This keypair signs price attestation for the converter program.
 
 ### On Chain Configuration Setup
 
@@ -142,7 +138,6 @@ Create `config.json` at the project root with the following structure:
   "sol_quantity": 25000000000,
   "slot_threshold": 134,
   "price_maximum_age": 324,
-  "price_oracle_end_point": "https://clic19jsil.execute-api.us-east-1.amazonaws.com/dev4/api/v1/swap-rate",
   "coefficient": 4500,
   "max_discount_rate": 5000,
   "min_discount_rate": 500
@@ -154,9 +149,6 @@ Create `config.json` at the project root with the following structure:
 - **double_zero_program_id**: Public key of the mock transfer program (which is created by earlier step Generate Programs key )
 - **sol_quantity**: Amount of SOL per transaction (in Lamports)
 - **coefficient**: Discount calculation curve coefficient (see formula below)
-- **price_oracle_end_point**: swap-oracle-service endpoint which is created after environment creation( used by User cli to get swap rate. So doesnt need to be set at deployment to blockchain)
-
-
 
 #### Coefficient Calculation Formula:
 
@@ -278,28 +270,6 @@ Create config file: `indexer-service/config/{env-name}.json`
 ```
 **Note** Update `PROGRAM_ID ` with public key of the convertor program [Refer](#generate-data-signer-key).
 
-#### Swap Oracle Service Configuration
-Create config file: `swap-oracle-service/config/{env-name}.json`
-```json
-{
-   "applicationPort": 8080, 
-   "priceCacheTTLSeconds": 30,
-   "logLevel": "INFO",
-   "maxConfidenceRatio":  0.007,
-   "pricingServices": [
-     {
-      "name": "pyth",
-      "type": "pyth", 
-      "endpoint": "https://hermes.pyth.network",
-      "priceFeedIds": {
-        "SOL/USD": "0xef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d",
-        "2Z/USD": "0x879551021853eec7a7dc827578e8e69da7e4fa8148339aa0d3d5296405be4b1a"
-      }
-    }
-  ]
-}
-```
-
 ## 2.3 Infrastructure Deployment Sequence
 
 ###  Initial Setup (One-Time)
@@ -380,10 +350,6 @@ When using `--workspace deployment`, specify one of:
 - Application load balancers
 - Auto Scaling Groups
 - Deploys applications with specified release tag
-
-
-> [!NOTE]
-> Update AWS Parameter Store value of `<env>/double-zero/oracle-pricing-key` with the Base58 encoded secret key. [Refer](#generate-data-signer-key).
 
 ## Phase 3: System Operations
 
