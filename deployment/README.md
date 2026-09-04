@@ -233,7 +233,7 @@ For updating an existing environment with a new release:
 ./release.sh --action publish-artifacts --region us-east-1 --release-tag v3.0.2-nightly
 
 # 2. Deploy to specific services as needed
-./release.sh --action upgrade --region us-east-1 --release-tag v3.0.2-nightly --env dev-test --service-name swap-oracle-service
+./release.sh --action upgrade --region us-east-1 --release-tag v3.0.2-nightly --env dev-test --service-name indexer-service
 ```
 
 ## Solana Keypair Management

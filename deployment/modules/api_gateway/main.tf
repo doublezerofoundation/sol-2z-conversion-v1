@@ -39,16 +39,6 @@ resource "aws_api_gateway_integration" "root" {
   connection_id   = var.integration_type == "LAMBDA" ? null : var.connection_id
 }
 
-module "pricing_service" {
-  count           = var.enable_pricing_service ? 1 : 0
-  source          = "./modules/pricing_service_api"
-  api_id          = aws_api_gateway_rest_api.this.id
-  connection_id   = var.connection_id
-  connection_type = var.connection_type
-  nlb_dns_name    = var.nlb_dns_name
-  parent_id       = aws_api_gateway_rest_api.this.root_resource_id
-}
-
 module "metrics_service" {
   count             = var.enable_metrics_api ? 1 : 0
   source            = "./modules/metrics_service_api"
@@ -81,7 +71,6 @@ resource "aws_api_gateway_deployment" "this" {
     redeployment = sha1(jsonencode([
       aws_api_gateway_method.root.id,
       aws_api_gateway_integration.root.id,
-      var.enable_pricing_service ? try(module.pricing_service[0], null) : null,
       var.enable_metrics_api ? try(module.metrics_service[0], null) : null,
 
     ]))

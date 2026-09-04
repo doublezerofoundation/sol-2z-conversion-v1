@@ -143,16 +143,6 @@ resource "aws_route_table_association" "private" {
   route_table_id = aws_route_table.private.id
 }
 
-module "pricing_ecr" {
-  source = "../modules/ecr"
-  ecr_repository_name       = "double-zero-oracle-pricing-service"
-  ecr_image_tag_mutability  = var.ecr_image_tag_mutability
-  ecr_scan_on_push          = var.ecr_scan_on_push
-  ecr_encryption_type       = var.ecr_encryption_type
-  ecr_kms_key_arn          = var.ecr_kms_key_arn
-  ecr_tags                 = var.ecr_tags
-}
-
 module "indexer_ecr" {
   source = "../modules/ecr"
   ecr_repository_name       = "double-zero-indexer-service"
@@ -161,18 +151,6 @@ module "indexer_ecr" {
   ecr_encryption_type       = var.ecr_encryption_type
   ecr_kms_key_arn          = var.ecr_kms_key_arn
   ecr_tags                 = var.ecr_tags
-}
-
-module "redis" {
-  source = "../modules/redis"
-  name_prefix         = var.name_prefix
-  vpc_id             = module.vpc.vpc_id
-  subnet_ids         = aws_subnet.private[*].id
-  allowed_cidr_blocks = local.private_subnet_cidrs
-  node_type          = "cache.t3.micro"
-  num_cache_clusters = 1
-
-  tags = var.redis_tags
 }
 
 module "s3" {

@@ -65,30 +65,6 @@ module "network" {
   vpc_cidr           = var.vpc_cidr
 }
 
-module "ssm_param" {
-  source     = "../modules/ssm"
-  name       = "/${var.environment}/double-zero/oracle-pricing-key"
-  value      = var.oracle_pricing_key
-  type       = "SecureString"
-  aws_region = var.aws_region
-  tags = {
-    Environment = var.environment
-  }
-}
-
-# Web Application Firewall (WAF) for Pricing Service
-module "pricing_waf" {
-  source = "../modules/waf"
-
-  name_prefix = "pricing-service-${var.environment}"
-  environment = var.environment
-
-  # WAF configuration
-  waf_default_action = var.waf_default_action
-  enable_logging = var.waf_enable_logging
-  log_retention_days = var.log_retention_days
-}
-
 # Web Application Firewall (WAF) for Metrics Service
 module "metrics_waf" {
   source = "../modules/waf"
@@ -149,17 +125,6 @@ module "metrics_lambda" {
   log_retention_days = var.log_retention_days
 }
 
-# API Gateway VPC Link
-resource "aws_api_gateway_vpc_link" "this" {
-  name        = "doublezero-${var.environment}-vpc-link"
-  target_arns = [module.load_balancer.load_balancer_arn]
-
-  tags = {
-    Name        = "doublezero-${var.environment}-vpc-link"
-    Environment = var.environment
-  }
-}
-
 # Network Load Balancer
 module "load_balancer" {
   source = "../modules/load_balancer"
@@ -180,41 +145,11 @@ module "load_balancer" {
   access_logs_prefix = var.access_logs_prefix
 }
 
-# API Gateway for Pricing Service
-module "pricing_api_gateway" {
-  source = "../modules/api_gateway"
-
-  name_prefix = "pricing-service-${var.environment}"
-  enable_pricing_service = true
-  enable_metrics_api = false
-  environment = var.environment
-  waf_acl_arn = module.pricing_waf.web_acl_arn
-
-  # API Gateway configuration
-  nlb_dns_name    = module.load_balancer.load_balancer_dns
-  connection_type = "VPC_LINK"
-  connection_id   = aws_api_gateway_vpc_link.this.id
-
-  # CORS configuration
-  cors_allow_origins = var.cors_allow_origins
-  cors_allow_methods = var.cors_allow_methods
-  cors_allow_headers = var.cors_allow_headers
-  cors_max_age = var.cors_max_age
-
-  # Throttling configuration
-  throttling_burst_limit = var.throttling_burst_limit
-  throttling_rate_limit = var.throttling_rate_limit
-
-  # Logging configuration
-  log_retention_days = var.log_retention_days
-}
-
 # API Gateway for Metrics Service
 module "metrics_api_gateway" {
   source = "../modules/api_gateway"
 
   name_prefix = "metrics-service-${var.environment}"
-  enable_pricing_service = false
   enable_metrics_api = true
   environment = var.environment
   waf_acl_arn = module.metrics_waf.web_acl_arn
@@ -256,11 +191,7 @@ module "ec2" {
   asg_max_size          = var.asg_max_size
   asg_desired_capacity  = var.asg_desired_capacity
   region            = var.aws_region
-  redis_endpoint = data.terraform_remote_state.regional.outputs.redis_endpoint
-  redis_port = data.terraform_remote_state.regional.outputs.redis_port
-  enable_swap_oracle_service = var.enable_swap_oracle_service
   enable_indexer_service     = var.enable_indexer_service
-  swap_oracle_service_image_tag = var.release_tag
   indexer_service_image_tag = var.release_tag
   skip_image_validation = var.skip_image_validation
 
@@ -269,22 +200,6 @@ module "ec2" {
 }
 
 # Environment-specific domain names (if needed)
-resource "aws_api_gateway_domain_name" "pricing_domain" {
-  count = var.custom_domain_name != "" ? 1 : 0
-
-  domain_name     = "pricing-api-${var.environment}.${var.custom_domain_name}"
-  certificate_arn = var.certificate_arn
-
-  endpoint_configuration {
-    types = ["REGIONAL"]
-  }
-
-  tags = {
-    Name        = "pricing-service-${var.environment}-domain"
-    Environment = var.environment
-  }
-}
-
 resource "aws_api_gateway_domain_name" "metrics_domain" {
   count = var.custom_domain_name != "" ? 1 : 0
 
@@ -302,14 +217,6 @@ resource "aws_api_gateway_domain_name" "metrics_domain" {
 }
 
 # Environment-specific base path mappings (if needed)
-resource "aws_api_gateway_base_path_mapping" "pricing_mapping" {
-  count = var.custom_domain_name != "" ? 1 : 0
-
-  api_id      = module.pricing_api_gateway.api_id
-  stage_name  = var.environment
-  domain_name = aws_api_gateway_domain_name.pricing_domain[0].domain_name
-}
-
 resource "aws_api_gateway_base_path_mapping" "metrics_mapping" {
   count = var.custom_domain_name != "" ? 1 : 0
 

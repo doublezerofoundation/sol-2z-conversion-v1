@@ -163,12 +163,6 @@ variable "certificate_arn" {
   default     = ""
 }
 
-variable "enable_swap_oracle_service" {
-  description = "Enable Swap Oracle Service EC2 module"
-  type        = bool
-  default     = false
-}
-
 variable "enable_indexer_service" {
   description = "Enable Indexer Service EC2 module"
   type        = bool
@@ -191,11 +185,4 @@ variable "skip_image_validation" {
   description = "Specify whether ECR image validation is needed"
   type        = bool
   default     = false
-}
-
-variable "oracle_pricing_key" {
-  description = "Admin keypair for SSM parameter"
-  type        = string
-  default     = "Secret base 58 encoded admin kaypair string"
-  sensitive   = true
 }

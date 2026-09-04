@@ -25,14 +25,3 @@ jobs:
           solana-keygen new --no-bip39-passphrase
       - run: |
           ./provision.sh -w run-tests --test-type unit
-
-  offchain-swap-oracle-service:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: off-chain/swap-oracle-service
-    steps:
-      - uses: actions/checkout@v4
-      - run: npm install
-      - run: npm run test
-      - run: npm run build
